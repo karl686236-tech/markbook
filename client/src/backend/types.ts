@@ -12,6 +12,11 @@ export interface BrowseResult {
   drives?: string[]
 }
 
+export interface HtmlFile {
+  path: string
+  name: string
+}
+
 export interface SubscribeHandlers {
   onMessage: (m: WSMessage) => void
   onStatus: (s: WSStatus) => void
@@ -36,6 +41,9 @@ export interface Backend {
   getConfig(): Promise<AppConfig>
   setConfig(patch: Partial<AppConfig>): Promise<AppConfig>
   browse(path?: string): Promise<BrowseResult>
+  listHtmlFiles?(): Promise<HtmlFile[]>
+  readHtmlFile?(path: string): Promise<{ path: string; content: string }>
+  renderChapterHtml?(id: string): Promise<{ id: string; title: string; content: string }>
 
   /** 「整理」:对全书逐文件/整文件应用文本清洗并写回。需可编辑。返回改动文件数。 */
   tidy?(options: TidyOptions): Promise<{ changed: number }>

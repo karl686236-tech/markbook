@@ -5,7 +5,7 @@ import type { Chapter } from '../shared/types'
 import { mdToHtml, escapeHtml, type ExportResult } from '../core/export'
 
 // 同构构建器与类型从 core 再导出,保持 server 侧旧导入(routes、测试)不变。
-export { buildTxt, buildMarkdown, buildHtml } from '../core/export'
+export { buildTxt, buildMarkdown, buildHtml, buildChapterPreviewHtml } from '../core/export'
 export type { ExportResult, ContentGetter } from '../core/export'
 
 // epub-gen-memory 是 CJS,函数在 .default 上;打包后 ESM 默认导入会拿到整个模块对象,

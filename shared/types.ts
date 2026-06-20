@@ -19,6 +19,7 @@ export interface AppConfig {
   sortMode: SortMode
   titleSource: 'heading' | 'filename' // heading=标题优先回退文件名;filename=强制文件名
   recentRoots?: string[]      // 最近打开过的书库(MRU,队首为当前);服务端维护,供快速切换
+  fixedRoot?: boolean
 }
 
 export type WSMessage =

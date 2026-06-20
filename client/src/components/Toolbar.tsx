@@ -15,6 +15,7 @@ import { SettingsPanel } from './SettingsPanel'
 import { ReadingSettings } from './ReadingSettings'
 import { ExportModal } from './ExportModal'
 import { RecentMenu } from './RecentMenu'
+import { HtmlViewer } from './HtmlViewer'
 
 function jumpTo(id: string) {
   window.dispatchEvent(new CustomEvent('cv:jump', { detail: id }))
@@ -170,6 +171,7 @@ export function Toolbar({ tocCollapsed, onToggleToc }: ToolbarProps) {
         <Divider type="vertical" style={{ margin: '0 2px' }} />
 
         {/* 工具 · 应用:更多(查找替换/整理/导出) / 设置 / GitHub */}
+        <HtmlViewer />
         {hasMoreActions ? <MoreMenu /> : null}
         <Tooltip title="设置">
           <Button icon={<SettingOutlined />} onClick={() => setSettingsOpen((v) => !v)} aria-label="设置" />

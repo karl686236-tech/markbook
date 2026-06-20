@@ -169,3 +169,124 @@ ${sections.join('\n\n')}
 </html>`
   return { buffer: html, mime: 'text/html; charset=utf-8', ext: 'html' }
 }
+
+export async function buildChapterPreviewHtml(chapter: Chapter, rawContent: string): Promise<ExportResult> {
+  const { body } = extractFrontmatter(rawContent)
+  const readableBody = stripLeadingTitle(body, chapter.title, chapter.ext).trim()
+  const article = readableBody ? await mdToHtml(readableBody) : ''
+  const title = chapter.title || 'Readable Note'
+  const html = `<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${escapeHtml(title)}</title>
+<style>
+  :root {
+    color-scheme: light;
+    --page: #f5f7fb;
+    --paper: #ffffff;
+    --ink: #20242c;
+    --muted: #667085;
+    --line: #e4e7ec;
+    --accent: #2563eb;
+  }
+  * { box-sizing: border-box; }
+  html { background: var(--page); }
+  body {
+    margin: 0;
+    background: var(--page);
+    color: var(--ink);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    font-size: 17px;
+    line-height: 1.82;
+  }
+  .reader-page {
+    min-height: 100vh;
+    padding: 32px 20px 56px;
+  }
+  article {
+    width: min(860px, 100%);
+    margin: 0 auto;
+    padding: 44px 48px 52px;
+    background: var(--paper);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    box-shadow: 0 18px 48px rgba(16, 24, 40, 0.08);
+  }
+  .reader-title {
+    margin: 0 0 28px;
+    padding-bottom: 22px;
+    border-bottom: 1px solid var(--line);
+    font-size: clamp(30px, 4vw, 42px);
+    line-height: 1.22;
+    letter-spacing: 0;
+  }
+  h1, h2, h3, h4 {
+    margin: 2em 0 0.75em;
+    line-height: 1.35;
+    letter-spacing: 0;
+  }
+  h1 { font-size: 1.8em; }
+  h2 { font-size: 1.45em; padding-bottom: 0.35em; border-bottom: 1px solid var(--line); }
+  h3 { font-size: 1.2em; }
+  p, ul, ol, blockquote, pre, table { margin: 1em 0; }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  img, video { max-width: 100%; height: auto; border-radius: 6px; }
+  blockquote {
+    margin-left: 0;
+    padding: 0.2em 0 0.2em 1em;
+    border-left: 4px solid #98a2b3;
+    color: var(--muted);
+    background: #f8fafc;
+  }
+  code {
+    font-family: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+    font-size: 0.92em;
+    background: #eef2f7;
+    border-radius: 4px;
+    padding: 0.12em 0.32em;
+  }
+  pre {
+    overflow: auto;
+    padding: 16px;
+    border-radius: 8px;
+    background: #111827;
+    color: #f9fafb;
+  }
+  pre code { padding: 0; background: transparent; color: inherit; }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    display: block;
+    overflow-x: auto;
+  }
+  th, td { border: 1px solid var(--line); padding: 8px 10px; }
+  th { background: #f8fafc; }
+  hr { border: 0; border-top: 1px solid var(--line); margin: 2.2em 0; }
+  @media (max-width: 720px) {
+    body { font-size: 16px; }
+    .reader-page { padding: 0; }
+    article {
+      min-height: 100vh;
+      padding: 28px 20px 40px;
+      border: 0;
+      border-radius: 0;
+      box-shadow: none;
+    }
+    .reader-title { font-size: 28px; }
+  }
+</style>
+</head>
+<body>
+<main class="reader-page">
+<article>
+<h1 class="reader-title">${escapeHtml(title)}</h1>
+${article}
+</article>
+</main>
+</body>
+</html>`
+  return { buffer: html, mime: 'text/html; charset=utf-8', ext: 'html' }
+}

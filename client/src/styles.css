@@ -55,6 +55,34 @@ body { margin: 0; }
 }
 .cv-more .ant-btn:not(:disabled):hover { background: var(--active); }
 
+.html-viewer {
+  display: flex; flex-direction: column;
+  height: min(82vh, 860px);
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: #f6f7fb;
+}
+.html-viewer-toolbar {
+  display: flex; gap: 8px; align-items: center;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--border);
+  background: var(--panel);
+}
+.html-viewer-error { margin: 10px 12px 0; }
+.html-viewer-state {
+  flex: 1; display: flex; align-items: center; justify-content: center;
+  min-height: 360px; background: #fff;
+}
+.html-viewer-frame {
+  width: 100%; flex: 1; min-height: 0;
+  border: 0; background: #fff;
+}
+@media (max-width: 700px) {
+  .html-viewer { height: 78vh; }
+  .html-viewer-toolbar { padding: 8px; }
+}
+
 /* 章内大纲:右上角浮动面板,仅当前 md 章有 ≥2 个子标题时显示;窄屏隐藏。 */
 .chapter-outline {
   position: fixed; top: 84px; right: 16px; z-index: 5;

@@ -94,6 +94,13 @@ const serverApi: Backend = {
   browse: (path) =>
     cvFetch('/api/browse' + (path ? ('?path=' + encodeURIComponent(path)) : ''))
       .then(json<BrowseResult>),
+  listHtmlFiles: () => cvFetch('/api/html-files').then(json<{ path: string; name: string }[]>),
+  readHtmlFile: (path) =>
+    cvFetch('/api/html-file?path=' + encodeURIComponent(path))
+      .then(json<{ path: string; content: string }>),
+  renderChapterHtml: (id) =>
+    cvFetch(`/api/chapters/${id}/html-preview`)
+      .then(json<{ id: string; title: string; content: string }>),
   // 服务端不再持久化配置;最近来源由本浏览器(localStorage)维护并在响应里补上。
   getConfig: async () => {
     const cfg = await cvFetch('/api/config').then(json<AppConfig>)
@@ -115,6 +122,16 @@ const serverApi: Backend = {
   restore: async () => {
     const local = loadBrowserConfig()
     if (!local.root) return false
+    const server = await cvFetch('/api/config').then(json<AppConfig>)
+    if (server.fixedRoot) {
+      saveBrowserConfig({
+        root: server.root,
+        sortMode: server.sortMode,
+        titleSource: server.titleSource,
+        recentRoots: pushRecentRoot(local.recentRoots, server.root),
+      })
+      return false
+    }
     try {
       await cvFetch('/api/config', {
         method: 'PUT', headers: { 'content-type': 'application/json' },
