@@ -96,6 +96,17 @@ CV_ROOT=/path/to/library npm start   # 单进程启动并自动打开浏览器
 node dist/server/index.js "D:\我的小说\全本.md"
 ```
 
+### macOS 原生桌面应用
+
+macOS 可构建自包含的原生 `.app`：它使用 AppKit + WebKit 提供原生窗口和菜单栏，并内置 Node 运行时、生产依赖、前后端资源与 Pandoc（可用时），不再需要手动启动终端或浏览器。
+
+```bash
+npm run build:desktop:mac
+open dist/macos/MarkBook.app
+```
+
+应用默认创建一个空的 `~/Documents/MarkBook Library`，避免首次启动扫描整个“文稿”目录；在应用“设置”中选择实际书库即可。默认端口为 `5180`；如被占用，可在启动前设置 `MARKBOOK_PORT=5181`。本地构建产物采用 ad-hoc 签名，首次打开时如遇 macOS 提示，可在 Finder 中右键应用并选择「打开」。
+
 你在界面里选过的根目录、排序、阅读偏好等都记在**浏览器本地**(localStorage)，刷新 / 重启后由浏览器自动恢复(见 [配置](docs/CONFIGURATION.md))；服务端本身不再写配置文件。`CV_ROOT` / 命令行参数用作启动默认库。
 
 ## 两种部署方式
