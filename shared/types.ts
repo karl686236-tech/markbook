@@ -1,4 +1,10 @@
-export type ChapterExt = 'md' | 'txt'
+export type ChapterExt = 'md' | 'txt' | 'docx' | 'doc' | 'pdf' | 'epub' | 'html' | 'htm' | 'rtf' | 'odt'
+
+/** 可直接读写的原生文本格式。 */
+export const WRITABLE_EXTS = new Set(['md', 'txt'])
+
+/** 需经转换层提取文本的格式（只读）。 */
+export const CONVERTED_EXTS = new Set(['docx', 'doc', 'pdf', 'epub', 'html', 'htm', 'rtf', 'odt'])
 
 /** 章节元数据(不含正文)。id 是稳定标识,基于相对路径编码。 */
 export interface Chapter {

@@ -8,7 +8,15 @@ import { SearchIndex, hitDetail } from '../core/search'
 import { splitFileIntoSections, synthesizeTxtCreateHeading, renameSectionInWhole } from '../core/splitFile'
 import { safeBaseName, uniqueName, renameFileTarget, rewriteHeadingTitle } from '../core/naming'
 import { ConflictError } from './files'
+import { convertFormat, clearConvertCache } from './convert'
+import { WRITABLE_EXTS, CONVERTED_EXTS } from '../shared/types'
 import type { AppConfig, Chapter, ChapterExt, WSMessage, SearchHit, RawResponse } from '../shared/types'
+
+const ALL_EXTS: Record<string, ChapterExt> = {
+  '.md': 'md', '.txt': 'txt',
+  '.docx': 'docx', '.doc': 'doc', '.pdf': 'pdf', '.epub': 'epub',
+  '.html': 'html', '.htm': 'htm', '.rtf': 'rtf', '.odt': 'odt',
+}
 
 interface SectionRange { start: number; end: number }
 
@@ -84,7 +92,21 @@ export class ChapterStore {
       return cached.text
     }
     const abs = path.join(this.cfg.root, c.path)
-    const text = await readFile(abs, 'utf8')
+    let text: string
+    if (WRITABLE_EXTS.has(c.ext)) {
+      text = await readFile(abs, 'utf8')
+    } else {
+      const converted = await convertFormat(abs, c.ext, c.mtime)
+      if (converted !== null) {
+        text = converted
+        if (c.wordCount === 0) {
+          c.title = parseTitle(text, c.path, this.cfg.titleSource)
+          c.wordCount = countWords(text)
+        }
+      } else {
+        text = await readFile(abs, 'utf8')
+      }
+    }
     this.cacheContent(id, { mtime: c.mtime, text })
     return text
   }
@@ -115,18 +137,30 @@ export class ChapterStore {
 
   private async toChapter(abs: string): Promise<Chapter> {
     const rel = toRel(this.cfg.root, abs)
-    const content = await readFile(abs, 'utf8')
     const s = await stat(abs)
-    const ext = rel.toLowerCase().endsWith('.txt') ? 'txt' : 'md'
+    const lext = path.extname(rel).toLowerCase()
+    const ext: ChapterExt = ALL_EXTS[lext] ?? (lext.endsWith('.txt') ? 'txt' : 'md')
+    // 非原生文本格式：不直接读取二进制，用文件名做标题，延迟到首次 readContent 再转换
+    let title: string
+    let wordCount: number
+    if (WRITABLE_EXTS.has(ext)) {
+      const text = await readFile(abs, 'utf8')
+      title = parseTitle(text, rel, this.cfg.titleSource)
+      wordCount = countWords(text)
+    } else {
+      const stem = path.basename(rel).replace(/\.[^.]+$/, '')
+      title = stem
+      wordCount = 0
+    }
     const volume = rel.includes('/') ? rel.split('/')[0] : null
     return {
       id: encodeId(rel),
       path: rel,
       volume,
-      title: parseTitle(content, rel, this.cfg.titleSource),
+      title,
       ext,
       mtime: s.mtimeMs,
-      wordCount: countWords(content),
+      wordCount,
     }
   }
 
@@ -148,6 +182,7 @@ export class ChapterStore {
     this.index.clear()
     this.contentCache.clear()
     this.sectionRanges.clear()
+    clearConvertCache()
     const st = await stat(this.cfg.root)
     if (st.isFile()) {
       await this.rebuildSingleFile(st.mtimeMs)

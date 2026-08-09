@@ -37,6 +37,13 @@ export interface Backend {
   setConfig(patch: Partial<AppConfig>): Promise<AppConfig>
   browse(path?: string): Promise<BrowseResult>
 
+  /** 导入外部文件：服务端模式传 sourcePath，浏览器模式传 sourceName + sourceContent。 */
+  importFile(body: { sourcePath?: string; sourceName?: string; sourceContent?: string; toFolder?: string }): Promise<{ ok: boolean; name?: string }>
+  /** 批量导入文件夹（服务端模式）。 */
+  importFolder(body: { sourcePath: string }): Promise<{ ok: boolean; imported: number; skipped: number }>
+  /** 拖拽批量导入（浏览器模式）。 */
+  importBatch(body: { files: { name: string; content: string; relativePath?: string }[] }): Promise<{ ok: boolean; imported: number; skipped: number }>
+
   /** 「整理」:对全书逐文件/整文件应用文本清洗并写回。需可编辑。返回改动文件数。 */
   tidy?(options: TidyOptions): Promise<{ changed: number }>
 

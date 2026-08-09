@@ -92,6 +92,22 @@ const serverApi: Backend = {
     }).then(json<{ ok: boolean }>),
   deleteChapter: (id) =>
     cvFetch(`/api/chapters/${id}`, { method: 'DELETE' }).then(json<{ ok: boolean }>),
+  /** 导入外部文件：服务端模式传 sourcePath，浏览器模式传 sourceName + sourceContent。 */
+  importFile: (body) =>
+    cvFetch('/api/import', {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+    }).then(json<{ ok: boolean; name?: string }>),
+  importFolder: (body) =>
+    cvFetch('/api/import-folder', {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+    }).then(json<{ ok: boolean; imported: number; skipped: number }>),
+  importBatch: (body) =>
+    cvFetch('/api/import-batch', {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+    }).then(json<{ ok: boolean; imported: number; skipped: number }>),
   browse: (path) =>
     cvFetch('/api/browse' + (path ? ('?path=' + encodeURIComponent(path)) : ''))
       .then(json<BrowseResult>),

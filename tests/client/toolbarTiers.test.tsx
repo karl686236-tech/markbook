@@ -1,5 +1,6 @@
 import { describe, it, expect, afterEach, vi } from 'vitest'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { App } from 'antd'
 import { Toolbar, tierFor } from '../../client/src/components/Toolbar'
 import { api } from '../../client/src/api'
 import type { Backend } from '../../client/src/backend/types'
@@ -39,20 +40,21 @@ describe('Toolbar 按档位收纳', () => {
     vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(
       { width, height: 48, top: 0, left: 0, right: width, bottom: 48, x: 0, y: 0, toJSON: () => ({}) } as DOMRect,
     )
-    return render(<Toolbar tocCollapsed={false} onToggleToc={() => {}} />)
+    return render(<App><Toolbar tocCollapsed={false} onToggleToc={() => {}} /></App>)
   }
   const inBar = (label: string) => !!document.querySelector(`.mb-toolbar [aria-label="${label}"]`)
 
   it('full:全部控件留在栏内', () => {
     renderAt(1400)
-    for (const l of ['目录', '上一章', '下一章', '阅读设置', '沉浸阅读', '最近打开', '书签', '刷新', '设置', '更多']) {
+    for (const l of ['目录', '上一章', '下一章', '阅读设置', '沉浸阅读', '最近打开', '书签', '刷新', 'Import', '设置', '更多']) {
       expect(inBar(l), l).toBe(true)
     }
   })
 
-  it('compact:刷新 / 设置 离开栏内,导航与阅读控件保留', () => {
+  it('compact:刷新 / Import / 设置 离开栏内,导航与阅读控件保留', () => {
     renderAt(900)
     expect(inBar('刷新')).toBe(false)
+    expect(inBar('Import')).toBe(false)
     expect(inBar('设置')).toBe(false)
     expect(inBar('上一章')).toBe(true)
     expect(inBar('沉浸阅读')).toBe(true)
@@ -63,6 +65,7 @@ describe('Toolbar 按档位收纳', () => {
     renderAt(600)
     expect(inBar('上一章')).toBe(false)
     expect(inBar('沉浸阅读')).toBe(false)
+    expect(inBar('Import')).toBe(false)
     expect(inBar('目录')).toBe(true)
     expect(inBar('阅读设置')).toBe(true)
     expect(inBar('切换主题')).toBe(true)
@@ -90,7 +93,7 @@ describe('Toolbar 按档位收纳', () => {
     renderAt(600)
     fireEvent.click(document.querySelector('.mb-toolbar [aria-label="更多"]')!)
     // 顶栏为省空间只留图标,收进菜单时正好把名字补上 —— 这也是图标无标签的补救。
-    for (const label of ['沉浸阅读', '刷新', '设置']) {
+    for (const label of ['沉浸阅读', '刷新', 'Import', '设置']) {
       expect(await screen.findByText(label), label).toBeTruthy()
     }
   })

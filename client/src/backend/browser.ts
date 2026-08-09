@@ -312,6 +312,43 @@ export class BrowserBackend implements Backend {
     return { ok: true }
   }
 
+  /** 导入：浏览器模式直接写入内容为 .md 章节。 */
+  async importFile(body: { sourcePath?: string; sourceName?: string; sourceContent?: string }): Promise<{ ok: boolean; name?: string }> {
+    if (!body.sourceContent || !body.sourceName) throw new Error('Browser import requires sourceName and sourceContent')
+    const stem = body.sourceName.replace(/\.[^.]+$/, '')
+    const ext = body.sourceName.toLowerCase().endsWith('.txt') ? '.txt' : '.md'
+    let name = stem + ext
+    // 避免覆盖：逐次递增
+    const used = new Set(this.store.list().map(c => c.path))
+    let ctr = 1
+    while (used.has(name)) { name = stem + ' (' + (ctr++) + ')' + ext }
+    await this.createChapter({ title: name })
+    // createChapter 会广播 reset，重建后找到新建的章
+    const created = this.store.list().find(c => c.path === name)
+    if (created) {
+      await this.save(created.id, body.sourceContent, 0)
+      this.reloadFolder(); this.broadcast()
+      return { ok: true, name }
+    }
+    throw new Error('Import: failed to locate created chapter')
+  }
+
+  async importFolder(_body: { sourcePath: string }): Promise<{ ok: boolean; imported: number; skipped: number }> {
+    throw new Error('Browser mode does not support server-side folder import')
+  }
+
+  async importBatch(body: { files: { name: string; content: string; relativePath?: string }[] }): Promise<{ ok: boolean; imported: number; skipped: number }> {
+    let imported = 0, skipped = 0
+    for (const f of body.files) {
+      try {
+        await this.importFile({ sourceName: f.name, sourceContent: f.content })
+        imported++
+      } catch { skipped++ }
+    }
+    this.reloadFolder(); this.broadcast()
+    return { ok: true, imported, skipped }
+  }
+
   async deleteChapter(id: string): Promise<{ ok: boolean }> {
     if (this.single) { await this.commitSingle(this.single.deleteSection(id)); return { ok: true } }
     const handle = this.requireDir()

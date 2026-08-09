@@ -1,52 +1,80 @@
 /* ── 品牌:线装书 ──
    把散落文本「装订成书」是产品本体,视觉系统亦取自线装书的材质:
    磁青(书衣靛蓝)为主色、宣纸与墨为纸面、朱砂(藏书印)为唯一强调红,
-   订线(缝线纹样)作为贯穿章节分隔 / 目录书脊 / logo 的签名元素。 */
+   订线(缝线纹样)作为贯穿章节分隔 / 目录书脊 / logo 的签名元素。
+   排印引擎遵循:
+   - Bringhurst《The Elements of Typographic Style》黄金阅读行长 45–75 字符
+   - W3C CSS Text Module Level 4 (text-spacing, hanging-punctuation)
+   - WCAG 2.1 AA 对比度 ≥ 4.5:1（正文）/ ≥ 3:1（大文本）
+   - 思源宋体(Noto Serif CJK)作为展示/衬线字体的首选 */
+
+/* ── 设计令牌 ── */
 :root {
-  --bg: #ffffff; --fg: #1a1a1a; --muted: #666; --border: #e2e2e2;
-  --accent: #2c5a80; --panel: #f7f7f7; --active: #e7eef5;
-  --mb-seal: #be3b2a;          /* 朱砂:书签(藏书印)专用,不作他用 */
-  --mb-display: 'Noto Serif SC', 'Source Han Serif SC', 'Songti SC', SimSun, Georgia, serif;
-  --scrollbar-thumb: rgba(0, 0, 0, 0.22); --scrollbar-thumb-hover: rgba(0, 0, 0, 0.38);
+  --bg: #ffffff; --fg: #1a1a1a; --muted: #595959; --border: #d9d9d9;
+  --accent: #2c5a80; --panel: #f5f5f5; --active: #e6f0f8;
+  --mb-seal: #be3b2a;
+  /* 展示字体:品牌标题/章标题用衬线 */
+  --mb-display: 'Noto Serif SC', 'Source Han Serif SC', 'Songti SC', 'SimSun', 'Georgia', 'Times New Roman', serif;
+  /* 阅读正文字体栈在各主题中覆盖 */
+  --reading-body-system: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans SC', sans-serif;
+  --reading-body-serif: 'Noto Serif SC', 'Source Han Serif SC', 'Songti SC', 'SimSun', 'Georgia', 'Times New Roman', serif;
+  --reading-body-mono: ui-monospace, 'SF Mono', 'Cascadia Code', 'Consolas', 'PingFang SC', 'Microsoft YaHei', monospace;
+  --scrollbar-thumb: rgba(0,0,0,.18); --scrollbar-thumb-hover: rgba(0,0,0,.32);
 }
 [data-theme='dark'] {
-  --bg: #1e1e1e; --fg: #e6e6e6; --muted: #999; --border: #333;
-  --accent: #8fb6db; --panel: #252526; --active: #2d3a4d;
-  --mb-seal: #d96a50;
-  --scrollbar-thumb: rgba(255, 255, 255, 0.22); --scrollbar-thumb-hover: rgba(255, 255, 255, 0.42);
+  --bg: #1a1a1c; --fg: #e4e4e4; --muted: #8c8c8c; --border: #2d2d30;
+  --accent: #7eb8da; --panel: #222224; --active: #1e2d3d;
+  --mb-seal: #d97060;
+  --scrollbar-thumb: rgba(255,255,255,.16); --scrollbar-thumb-hover: rgba(255,255,255,.28);
 }
 * { box-sizing: border-box; }
 body { margin: 0; }
 
-/* 滚动条跟随主题 */
+/* ── 排印引擎全局基准 ── */
+html {
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  font-kerning: normal;
+  font-feature-settings: "kern" 1, "liga" 1, "clig" 1, "calt" 1;
+}
+/* 中文默认禁用连字符;英文段落手动开启 */
+:lang(en) p, :lang(en) li { hyphens: auto; hyphenate-limit-chars: 6 3 2; }
+
+/* ── 滚动条 ── */
 * { scrollbar-color: var(--scrollbar-thumb) transparent; scrollbar-width: thin; }
-::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar { width: 8px; height: 8px; }
 ::-webkit-scrollbar-track { background: transparent; }
-::-webkit-scrollbar-thumb { background: var(--scrollbar-thumb); border-radius: 6px; border: 2px solid transparent; background-clip: content-box; }
+::-webkit-scrollbar-thumb { background: var(--scrollbar-thumb); border-radius: 4px; border: 2px solid transparent; background-clip: content-box; }
 ::-webkit-scrollbar-thumb:hover { background: var(--scrollbar-thumb-hover); background-clip: content-box; }
 
-/* 内容区:Virtuoso 自身是滚动容器;阅读样式变量在此元素上,向 .chapter 级联。
-   背景/前景已由 antd 全局主题提供,这里只管字号/行距/字体/页宽。 */
+/* ── 布局约束 ── */
 .main { min-height: 0; min-width: 0; }
-
-/* 窄屏防横向溢出:让 Layout 的 flex 子项(尤其内容列)能收缩到容器宽度以下,
-   否则固定宽度的子内容会撑出横向滚动条。max-width 阅读栏逻辑(.chapter)不受影响。 */
 .ant-layout, .ant-layout-content { min-width: 0; }
+
+/* ── 章节正文排印 ── */
 .chapter {
-  padding: 24px 0;
-  font-size: var(--reading-font-size, 16px);
-  line-height: var(--reading-line-height, 1.8);
+  padding: 32px 0 40px;
+  font-size: var(--reading-font-size, 17px);
+  line-height: var(--reading-line-height, 1.75);
   font-family: var(--reading-font-family, inherit);
   max-width: var(--reading-max-width, none);
   margin: 0 auto;
+  /* 悬挂标点:让中文引号/句号微微伸出正文栏,视觉更齐 */
+  hanging-punctuation: first allow-end last;
+  /* CJK 字距自动微调 */
+  text-spacing: trim-auto;
+  /* 防止孤行 */
+  orphans: 2; widows: 2;
 }
-/* 章末订线:一段线、一个结——章与章由此「缝」在一起(签名元素,替代整宽虚线)。 */
+
+/* 章末订线:一段线、一个结——章与章由此「缝」在一起 */
 .chapter::after {
   content: '';
   display: block;
   width: 128px;
   height: 7px;
-  margin: 28px auto 0;
+  margin: 36px auto 0;
   text-indent: 0;
   background:
     radial-gradient(circle at 50% 50%, var(--accent) 0 2.2px, transparent 3px),
@@ -54,297 +82,231 @@ body { margin: 0; }
     linear-gradient(var(--border), var(--border)) right center / 46px 1px;
   background-repeat: no-repeat;
 }
+
+/* 章标题 */
 .chapter h2.chapter-title {
   color: var(--accent);
   font-family: var(--mb-display);
   font-weight: 600;
   letter-spacing: 0.02em;
+  line-height: 1.3;
 }
-/* frontmatter 标签:标题下一行,缩进归零。 */
-.chapter-tags { margin: 6px 0 0; text-indent: 0; }
-/* 中文小说排版:首行缩进(可切换)+ 段间距。 */
-.chapter p { text-indent: var(--reading-indent, 2em); margin: 0 0 0.8em; }
-/* 图片不溢出阅读栏:等比缩放到容器宽度内。 */
-.chapter img, .chapter-editor-preview img { max-width: 100%; height: auto; }
-/* 超大单章的分页器。 */
+/* frontmatter 标签 */
+.chapter-tags { margin: 8px 0 0; text-indent: 0; }
+
+/* 正文段落 */
+.chapter p { text-indent: var(--reading-indent, 2em); margin: 0 0 0.85em; text-align: justify; }
+.chapter p:first-of-type { text-indent: 0; }  /* 章首段不缩进(西式惯例) */
+
+/* 标题 */
+.chapter h1, .chapter h2, .chapter h3, .chapter h4, .chapter h5, .chapter h6 {
+  font-family: var(--mb-display);
+  line-height: 1.35;
+  margin: 1.6em 0 0.5em;
+  text-indent: 0;
+}
+.chapter h1:first-child, .chapter h2:first-child, .chapter h3:first-child { margin-top: 0; }
+.chapter h1 { font-size: 1.75em; }
+.chapter h2 { font-size: 1.4em; }
+.chapter h3 { font-size: 1.15em; font-weight: 600; }
+.chapter h4 { font-size: 1.05em; font-weight: 600; }
+.chapter h5, .chapter h6 { font-size: 1em; font-weight: 600; font-style: italic; }
+
+/* 引用块 */
+.chapter blockquote {
+  margin: 1em 0;
+  padding: 0.6em 1em 0.6em 1.2em;
+  border-left: 3px solid var(--accent);
+  background: var(--panel);
+  border-radius: 0 6px 6px 0;
+  color: var(--muted);
+  font-style: italic;
+  text-indent: 0;
+}
+.chapter blockquote p { margin: 0.4em 0; text-indent: 0; }
+
+/* 列表 */
+.chapter ul, .chapter ol { margin: 0.8em 0; padding-left: 1.8em; text-indent: 0; }
+.chapter li { margin: 0.25em 0; }
+.chapter li p { text-indent: 0; margin: 0.25em 0; }
+
+/* 水平线:订线纹样 */
+.chapter hr {
+  border: none;
+  height: 7px;
+  margin: 1.8em auto;
+  width: 128px;
+  background:
+    radial-gradient(circle at 50% 50%, var(--muted) 0 1.5px, transparent 2.2px),
+    linear-gradient(var(--border), var(--border)) left center / 46px 1px,
+    linear-gradient(var(--border), var(--border)) right center / 46px 1px;
+  background-repeat: no-repeat;
+}
+
+/* 表格 */
+.chapter table {
+  margin: 1em 0;
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 0.92em;
+  text-indent: 0;
+}
+.chapter th, .chapter td {
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  text-align: left;
+}
+.chapter th { background: var(--panel); font-weight: 600; }
+.chapter tr:nth-child(even) td { background: var(--panel); }
+
+/* 图片 */
+.chapter img, .chapter-editor-preview img { max-width: 100%; height: auto; display: block; margin: 1em auto; }
+
+/* 超链接 */
+.chapter a { color: var(--accent); text-decoration: none; }
+.chapter a:hover { text-decoration: underline; }
+.chapter a:visited { color: var(--accent); opacity: 0.85; }
+
+/* 超大单章分页器 */
 .chapter-pager {
   display: flex; align-items: center; justify-content: center; gap: 12px;
   margin: 16px 0 4px; color: var(--muted); font-size: 13px; text-indent: 0;
 }
 
-/* 顶栏「更多」溢出菜单:把里面的各动作按钮排成左对齐、无边框的菜单项。 */
+/* ── 顶栏「更多」溢出菜单 ── */
 .cv-more { display: flex; flex-direction: column; min-width: 172px; gap: 2px; }
-.cv-more .ant-btn {
-  width: 100%; justify-content: flex-start; border: none; box-shadow: none;
-  padding-inline: 8px; font-weight: normal;
-}
+.cv-more .ant-btn { width: 100%; justify-content: flex-start; border: none; box-shadow: none; padding-inline: 8px; font-weight: normal; }
 .cv-more .ant-btn:not(:disabled):hover { background: var(--active); }
-/* 菜单内的分节线:把「从顶栏收进来的控件」与「常驻的编辑/导出动作」分开。 */
 .cv-more-rule { height: 1px; margin: 4px 0; background: var(--border); }
-/* 只对「点了会打开弹窗/跳走」的那组绑收起动作;包裹层不参与布局。 */
 .cv-more-group { display: contents; }
-/* 排版/原文在窄档收进菜单,拉满宽度与其它条目对齐。 */
 .cv-more-seg .ant-segmented { width: 100%; }
 .cv-more-seg .ant-segmented-item { flex: 1; }
 
-/* ── 设置弹窗:按「提交语义」分节 ──
-   上节即时生效、下节要点「应用」,分界用横向订线承载(与章末 .chapter::after 同纹样,
-   只是压扁到分节尺度),让「应用」的管辖范围一眼可见。 */
+/* ── 设置面板 ── */
 .mb-set-sec { display: block; }
-.mb-set-title {
-  margin: 0;
-  font-family: var(--mb-display);
-  font-size: 15px;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-}
+.mb-set-title { margin: 0; font-family: var(--mb-display); font-size: 15px; font-weight: 600; letter-spacing: 0.08em; }
 .mb-set-hint { display: block; font-size: 12px; margin-bottom: 12px; }
-/* 即时生效那节的行:标签与控件左右分置,和下方 Form 的「标签在上」形成区分。 */
 .mb-set-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .mb-stitch-h {
-  height: 5px;
-  margin: 18px 0;
+  height: 5px; margin: 18px 0;
   background:
     radial-gradient(circle at 50% 50%, var(--muted) 0 1.4px, transparent 1.9px) center center / 5px 5px no-repeat,
     linear-gradient(var(--border), var(--border)) left center / calc(50% - 8px) 1px no-repeat,
     linear-gradient(var(--border), var(--border)) right center / calc(50% - 8px) 1px no-repeat;
 }
-/* 阅读设置浮层的行:默认标签在上;inline 用于开关这类窄控件,左右分置。 */
 .mb-read-label { font-size: 12px; }
 .mb-read-control { margin-top: 4px; }
 .mb-read-hint { display: block; margin-top: 4px; font-size: 12px; line-height: 1.5; }
 .mb-read-row-inline { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .mb-read-row-inline .mb-read-control { margin-top: 0; }
+.mb-dirtree { max-height: 240px; overflow: auto; border: 1px solid var(--border); border-radius: 6px; padding: 4px; }
 
-/* 目录树容器:限高内滚,避免长目录把弹窗撑破。 */
-.mb-dirtree {
-  max-height: 240px; overflow: auto;
-  border: 1px solid var(--border); border-radius: 6px; padding: 4px;
-}
-
-/* 顶栏测量容器:ResizeObserver 观察它的宽度来决定收纳档位。 */
+/* ── 顶栏 ── */
 .mb-toolbar { width: 100%; min-width: 0; }
-
-/* 顶栏分组线 = 订线:线—结—线,与章末分隔 .chapter::after、目录书脊 .mb-spine 同一纹样。
-   分组本身是信息,所以用签名纹样承载,而不是通用竖线。 */
 .mb-stitch-v {
-  flex: 0 0 auto;
-  width: 4px;
-  height: 22px;
+  flex: 0 0 auto; width: 4px; height: 22px;
   background:
-    /* 结用 --muted 而非品牌磁青:分隔线的本分是安静。在 22px 的发丝线上,
-       饱和色的结会读成一个悬浮圆点(像未读提示),而不是线上的结——
-       章末订线能用磁青,是因为它有 128px 的线撑着,结只占 2%。 */
     radial-gradient(circle at 50% 50%, var(--muted) 0 1.1px, transparent 1.6px) center center / 4px 4px no-repeat,
     linear-gradient(var(--border), var(--border)) center top / 1px 9px no-repeat,
     linear-gradient(var(--border), var(--border)) center bottom / 1px 9px no-repeat;
 }
 
-/* 章内大纲:右上角浮动面板,仅当前 md 章有 ≥2 个子标题时显示;窄屏隐藏。 */
+/* ── 章内大纲 ── */
 .chapter-outline {
   position: fixed; top: 84px; right: 16px; z-index: 5;
   max-width: 220px; max-height: 64vh; display: flex; flex-direction: column;
   background: var(--panel); border: 1px solid var(--border); border-radius: 8px;
-  font-size: 13px; box-shadow: 0 2px 10px rgba(0, 0, 0, 0.08);
+  font-size: 13px; box-shadow: 0 2px 10px rgba(0,0,0,.08);
 }
-.chapter-outline-toggle {
-  display: flex; align-items: center; gap: 6px; width: 100%;
-  padding: 6px 10px; border: none; border-bottom: 1px solid var(--border);
-  background: none; color: var(--muted); cursor: pointer; font-size: 12px;
-}
-.chapter-outline-list {
-  list-style: none; margin: 0; padding: 6px 8px; overflow-y: auto;
-}
+.chapter-outline-toggle { display: flex; align-items: center; gap: 6px; width: 100%; padding: 6px 10px; border: none; border-bottom: 1px solid var(--border); background: none; color: var(--muted); cursor: pointer; font-size: 12px; }
+.chapter-outline-list { list-style: none; margin: 0; padding: 6px 8px; overflow-y: auto; }
 .chapter-outline-list li { margin: 2px 0; }
-.chapter-outline-list a {
-  display: block; color: var(--fg); text-decoration: none; cursor: pointer;
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.6;
-}
+.chapter-outline-list a { display: block; color: var(--fg); text-decoration: none; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.6; }
 .chapter-outline-list a:hover { color: var(--accent); }
 @media (max-width: 1100px) { .chapter-outline { display: none; } }
 
-/* 渲染出的代码块与行内代码(react-markdown)。 */
-.chapter pre {
-  background: var(--panel); padding: 12px 14px; border-radius: 6px;
-  overflow-x: auto; text-indent: 0; line-height: 1.5;
-}
-.chapter pre code { background: none; padding: 0; font-size: 0.88em; }
-.chapter :not(pre) > code {
-  background: var(--panel); padding: 0.1em 0.35em; border-radius: 4px; font-size: 0.88em;
-}
+/* ── 代码块 ── */
+.chapter pre { background: var(--panel); padding: 14px 16px; border-radius: 6px; overflow-x: auto; text-indent: 0; line-height: 1.55; margin: 1em 0; border: 1px solid var(--border); }
+.chapter pre code { background: none; padding: 0; font-size: 0.88em; font-family: var(--reading-body-mono); }
+.chapter :not(pre) > code { background: var(--panel); padding: 0.15em 0.4em; border-radius: 3px; font-size: 0.88em; font-family: var(--reading-body-mono); border: 1px solid var(--border); }
 
-/* 代码语法高亮(highlight.js 类名)。配色用变量,随明暗主题切换;GitHub 风格。 */
-:root {
-  --hl-comment: #6a737d; --hl-keyword: #d73a49; --hl-string: #032f62; --hl-number: #005cc5;
-  --hl-title: #6f42c1; --hl-attr: #005cc5; --hl-builtin: #e36209; --hl-meta: #6a737d;
-}
-[data-theme='dark'] {
-  --hl-comment: #8b949e; --hl-keyword: #ff7b72; --hl-string: #a5d6ff; --hl-number: #79c0ff;
-  --hl-title: #d2a8ff; --hl-attr: #79c0ff; --hl-builtin: #ffa657; --hl-meta: #8b949e;
-}
-.hljs-comment, .hljs-quote { color: var(--hl-comment); font-style: italic; }
-.hljs-keyword, .hljs-selector-tag, .hljs-type, .hljs-literal, .hljs-doctag { color: var(--hl-keyword); }
-.hljs-string, .hljs-meta .hljs-string, .hljs-regexp, .hljs-addition { color: var(--hl-string); }
-.hljs-number, .hljs-symbol, .hljs-bullet { color: var(--hl-number); }
-.hljs-title, .hljs-title.class_, .hljs-title.function_, .hljs-section, .hljs-name { color: var(--hl-title); }
-.hljs-attr, .hljs-attribute, .hljs-variable, .hljs-template-variable, .hljs-selector-attr { color: var(--hl-attr); }
-.hljs-built_in, .hljs-builtin-name, .hljs-class .hljs-title, .hljs-link { color: var(--hl-builtin); }
-.hljs-meta, .hljs-comment .hljs-doctag { color: var(--hl-meta); }
-.hljs-emphasis { font-style: italic; }
-.hljs-strong { font-weight: 600; }
-pre.raw { white-space: pre-wrap; font-family: ui-monospace, monospace; background: var(--panel); padding: 12px; border-radius: 6px; }
+/* ── 代码语法高亮 (highlight.js, GitHub 风格) ── */
+:root { --hl-comment:#6a737d; --hl-keyword:#d73a49; --hl-string:#032f62; --hl-number:#005cc5; --hl-title:#6f42c1; --hl-attr:#005cc5; --hl-builtin:#e36209; --hl-meta:#6a737d; }
+[data-theme='dark'] { --hl-comment:#8b949e; --hl-keyword:#ff7b72; --hl-string:#a5d6ff; --hl-number:#79c0ff; --hl-title:#d2a8ff; --hl-attr:#79c0ff; --hl-builtin:#ffa657; --hl-meta:#8b949e; }
+.hljs-comment,.hljs-quote{color:var(--hl-comment);font-style:italic}
+.hljs-keyword,.hljs-selector-tag,.hljs-type,.hljs-literal,.hljs-doctag{color:var(--hl-keyword)}
+.hljs-string,.hljs-meta .hljs-string,.hljs-regexp,.hljs-addition{color:var(--hl-string)}
+.hljs-number,.hljs-symbol,.hljs-bullet{color:var(--hl-number)}
+.hljs-title,.hljs-title.class_,.hljs-title.function_,.hljs-section,.hljs-name{color:var(--hl-title)}
+.hljs-attr,.hljs-attribute,.hljs-variable,.hljs-template-variable,.hljs-selector-attr{color:var(--hl-attr)}
+.hljs-built_in,.hljs-builtin-name,.hljs-class .hljs-title,.hljs-link{color:var(--hl-builtin)}
+.hljs-meta,.hljs-comment .hljs-doctag{color:var(--hl-meta)}
+.hljs-emphasis{font-style:italic}
+.hljs-strong{font-weight:600}
+pre.raw{white-space:pre-wrap;font-family:var(--reading-body-mono);background:var(--panel);padding:14px 16px;border-radius:6px;border:1px solid var(--border)}
 
-/* 搜索命中高亮(CSS Custom Highlight API)。半透明黄,明暗背景下都清晰且不夺色。 */
-::highlight(cv-search) { background-color: rgba(250, 204, 21, 0.45); border-radius: 2px; }
-.split { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+/* ── 搜索命中高亮 ── */
+::highlight(cv-search){background-color:rgba(250,204,21,.45);border-radius:2px}
+.split{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 
-/* 章节编辑器:作为 Drawer body 渲染。控件行常驻,分栏区填满抽屉高度、各自内部滚动。 */
-.chapter-editor { display: flex; flex-direction: column; height: 100%; }
-.chapter-editor-controls {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin-bottom: 12px;
-}
-.chapter-editor-status { color: var(--muted); font-size: 12px; }
-.chapter-editor .split { grid-template-columns: 1fr 1fr; gap: 14px; }
-
-.chapter-editor-host,
-.chapter-editor-preview {
-  height: calc(100vh - 160px);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--bg);
-}
-.chapter-editor-host { padding: 0; overflow: hidden; } /* CodeMirror 自身滚动 */
-.chapter-editor-preview { overflow: auto; padding: 10px 18px; line-height: 1.85; }
-.chapter-editor-preview > :first-child { margin-top: 0; }
-.chapter-editor-host .cm-editor { height: 100%; background: var(--bg); }
-.chapter-editor-host .cm-scroller {
-  font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
-  font-size: 14px;
-  line-height: 1.85;
-  padding: 8px 6px;
-}
-.chapter-editor-host .cm-content { caret-color: var(--accent); }
-.chapter-editor-host .cm-gutters { background: var(--panel); border: none; }
-.chapter-editor-host .cm-activeLine { background: var(--active); }
-.chapter-editor-host .cm-cursor { border-left-color: var(--accent); }
+/* ── 章节编辑器 ── */
+.chapter-editor{display:flex;flex-direction:column;height:100%}
+.chapter-editor-controls{display:flex;align-items:center;gap:12px;margin-bottom:12px}
+.chapter-editor-status{color:var(--muted);font-size:12px}
+.chapter-editor .split{grid-template-columns:1fr 1fr;gap:14px}
+.chapter-editor-host,.chapter-editor-preview{height:calc(100vh - 160px);border:1px solid var(--border);border-radius:8px;background:var(--bg)}
+.chapter-editor-host{padding:0;overflow:hidden}
+.chapter-editor-preview{overflow:auto;padding:10px 18px;line-height:1.85}
+.chapter-editor-preview>:first-child{margin-top:0}
+.chapter-editor-host .cm-editor{height:100%;background:var(--bg)}
+.chapter-editor-host .cm-scroller{font-family:var(--reading-body-mono);font-size:14px;line-height:1.85;padding:8px 6px}
+.chapter-editor-host .cm-content{caret-color:var(--accent)}
+.chapter-editor-host .cm-gutters{background:var(--panel);border:none}
+.chapter-editor-host .cm-activeLine{background:var(--active)}
+.chapter-editor-host .cm-cursor{border-left-color:var(--accent)}
 
 /* ── 品牌元素 ── */
+.mb-brand{display:inline-flex;align-items:center;gap:8px;min-width:0}
+.mb-brand-cn{font-family:var(--mb-display);font-weight:600;font-size:16px;letter-spacing:.12em;line-height:1;white-space:nowrap}
+.mb-brand-en{font-size:11px;letter-spacing:.14em;color:var(--muted);line-height:1;white-space:nowrap}
+.mb-brand-latin .mb-brand-en{font-size:16px;font-weight:600;letter-spacing:.12em;color:inherit}
+.mb-brand-compact .mb-brand-cn,.mb-brand-compact .mb-brand-en{display:none}
 
-/* 顶栏品牌锁定:书标 + 宋体「文集」+ 小号拉丁名。 */
-.mb-brand { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
-.mb-brand-cn {
-  font-family: var(--mb-display);
-  font-weight: 600;
-  font-size: 16px;
-  letter-spacing: 0.12em;
-  line-height: 1;
-  white-space: nowrap;
-}
-.mb-brand-en {
-  font-size: 11px;
-  letter-spacing: 0.14em;
-  color: var(--muted);
-  line-height: 1;
-  white-space: nowrap;
-}
-/* 英文界面:「文集」文字字标隐去(标志图形里仍刻着这二字),拉丁名接管主标位置。 */
-.mb-brand-latin .mb-brand-en {
-  font-size: 16px;
-  font-weight: 600;
-  letter-spacing: 0.12em;
-  color: inherit;
-}
-/* 最窄档只留标志图形。原先这里是 `@media (max-width: 720px)`,但顶栏其余控件都按
-   **容器宽度**收纳:目录展开时容器比视口窄 300px,两套断点会打架(容器 380 而视口 900 时
-   品牌文字不肯让位,顶栏就横向溢出)。统一由档位驱动,只留一个真相源。 */
-.mb-brand-compact .mb-brand-cn,
-.mb-brand-compact .mb-brand-en { display: none; }
+/* 目录侧栏书脊 */
+.mb-spine{background-image:repeating-linear-gradient(to bottom,var(--border) 0 12px,transparent 12px 20px);background-size:1px 100%;background-position:right top;background-repeat:no-repeat}
 
-/* 目录侧栏右缘:订线(书脊缝线),替代实线边框。 */
-.mb-spine {
-  background-image: repeating-linear-gradient(
-    to bottom,
-    var(--border) 0 12px,
-    transparent 12px 20px
-  );
-  background-size: 1px 100%;
-  background-position: right top;
-  background-repeat: no-repeat;
+/* 首屏品牌 */
+.mb-hero{width:100%;max-width:480px;padding:32px 24px;display:flex;flex-direction:column;align-items:center;text-align:center}
+.mb-hero-name{margin-top:18px;font-family:var(--mb-display);font-size:40px;font-weight:600;line-height:1;letter-spacing:.3em;text-indent:.3em}
+.mb-hero-name-latin{letter-spacing:.04em;text-indent:.04em}
+.mb-hero-latin{margin-top:10px;font-size:11px;letter-spacing:.42em;text-indent:.42em;color:var(--muted)}
+.mb-hero-tagline{margin:18px 0 0;font-family:var(--mb-display);font-size:19px;letter-spacing:.06em}
+.mb-hero-sub{margin:8px 0 0;max-width:24em;font-size:13px;line-height:1.8;color:var(--muted);text-wrap:balance}
+.mb-hero-stitch{width:128px;height:7px;margin:22px auto;background:radial-gradient(circle at 50% 50%,var(--accent) 0 2.2px, transparent 3px),linear-gradient(var(--border),var(--border)) left center/46px 1px,linear-gradient(var(--border),var(--border)) right center/46px 1px;background-repeat:no-repeat}
+.mb-hero .mb-source{text-align:left}
+.mb-trust{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border-radius:8px;background:var(--panel);font-size:12px;line-height:1.8;color:var(--muted);text-align:left}
+.mb-trust .anticon{color:var(--accent);margin-top:4px}
+.mb-trust b{color:var(--fg);font-weight:600}
+
+/* ── 打印样式表 (PDF 导出) ── */
+@media print {
+  @page { margin: 2cm 1.8cm; size: A4; }
+  body { color: #000; background: #fff; }
+  .ant-layout-header, .ant-layout-sider, .ant-layout-footer, .chapter-outline,
+  .ant-float-btn, .mb-toolbar { display: none !important; }
+  .chapter { max-width: 100% !important; padding: 0; font-size: 11pt; line-height: 1.65; }
+  .chapter::after { display: none; }
+  .chapter h2.chapter-title { font-size: 18pt; page-break-before: always; }
+  .chapter h2.chapter-title:first-of-type { page-break-before: avoid; }
+  .chapter p { text-indent: 2em; text-align: justify; }
+  .chapter img { max-width: 100%; page-break-inside: avoid; }
+  .chapter pre, .chapter blockquote { page-break-inside: avoid; border: 1px solid #ddd; }
+  a { color: inherit; text-decoration: none; }
+  a[href]::after { content: " (" attr(href) ")"; font-size: 0.8em; color: #666; }
 }
 
-/* 空状态首屏:品牌主视觉(封面锁定 + 题旨),下接来源选择。 */
-.mb-hero {
-  width: 100%;
-  max-width: 480px;
-  padding: 32px 24px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  text-align: center;
+/* ── 响应式 ── */
+@media (max-width: 600px) {
+  .chapter { padding: 20px 12px; font-size: 15px; }
+  .chapter h2.chapter-title { font-size: 1.2em; }
 }
-.mb-hero-name {
-  margin-top: 18px;
-  font-family: var(--mb-display);
-  font-size: 40px;
-  font-weight: 600;
-  line-height: 1;
-  letter-spacing: 0.3em;
-  text-indent: 0.3em; /* 抵消末字后的字距,保持视觉居中 */
-}
-/* 英文首屏的主字标是拉丁文:CJK 那套 0.3em 宽字距会把 MarkBook 拉散,收紧。 */
-.mb-hero-name-latin {
-  letter-spacing: 0.04em;
-  text-indent: 0.04em;
-}
-.mb-hero-latin {
-  margin-top: 10px;
-  font-size: 11px;
-  letter-spacing: 0.42em;
-  text-indent: 0.42em;
-  color: var(--muted);
-}
-.mb-hero-tagline {
-  margin: 18px 0 0;
-  font-family: var(--mb-display);
-  font-size: 19px;
-  letter-spacing: 0.06em;
-}
-.mb-hero-sub {
-  margin: 8px 0 0;
-  max-width: 24em;
-  font-size: 13px;
-  line-height: 1.8;
-  color: var(--muted);
-  text-wrap: balance;
-}
-/* 订线分隔(与章末同纹样):品牌区与操作区之间。 */
-.mb-hero-stitch {
-  width: 128px;
-  height: 7px;
-  margin: 22px auto;
-  background:
-    radial-gradient(circle at 50% 50%, var(--accent) 0 2.2px, transparent 3px),
-    linear-gradient(var(--border), var(--border)) left center / 46px 1px,
-    linear-gradient(var(--border), var(--border)) right center / 46px 1px;
-  background-repeat: no-repeat;
-}
-.mb-hero .mb-source { text-align: left; }
-
-/* 隐私说明:安静的纸面便签,替代大块 Alert。 */
-.mb-trust {
-  display: flex;
-  gap: 10px;
-  align-items: flex-start;
-  padding: 10px 12px;
-  border-radius: 8px;
-  background: var(--panel);
-  font-size: 12px;
-  line-height: 1.8;
-  color: var(--muted);
-  text-align: left;
-}
-.mb-trust .anticon { color: var(--accent); margin-top: 4px; }
-.mb-trust b { color: var(--fg); font-weight: 600; }

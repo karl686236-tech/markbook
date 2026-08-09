@@ -21,9 +21,9 @@ export interface ReadingPrefs {
 
 const READING_KEY = 'cv-reading'
 const READING_DEFAULTS: ReadingPrefs = {
-  fontSize: 16,
-  lineHeight: 1.8,
-  fontFamily: 'system',
+  fontSize: 17,
+  lineHeight: 1.75,
+  fontFamily: 'serif',
   maxWidth: 860,
   paper: 'default',
   indent: true,

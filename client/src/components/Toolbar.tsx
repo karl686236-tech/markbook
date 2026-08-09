@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
-import { Button, Empty, Flex, List, Popover, Segmented, Space, Tooltip } from 'antd'
+import { App, Button, Empty, Flex, List, Popover, Segmented, Space, Tooltip } from 'antd'
 import {
-  BookOutlined, BulbOutlined, CloseOutlined, EllipsisOutlined, FullscreenOutlined, GithubOutlined, LeftOutlined,
+  BookOutlined, BulbOutlined, CloseOutlined, EllipsisOutlined, FullscreenOutlined, GithubOutlined, ImportOutlined, LeftOutlined,
   MenuFoldOutlined, MenuUnfoldOutlined, MoonOutlined, ReloadOutlined, RightOutlined,
   SettingOutlined,
 } from '@ant-design/icons'
@@ -201,6 +201,8 @@ export function Toolbar({ tocCollapsed, onToggleToc }: ToolbarProps) {
   const toggleImmersive = useStore((s) => s.toggleImmersive)
   const { hasPrev, hasNext, goPrev, goNext } = useChapterNav()
   const [settingsOpen, setSettingsOpen] = useState(false)
+  const fileInputRef = useRef<HTMLInputElement>(null)
+  const folderInputRef = useRef<HTMLInputElement>(null)
   // 空库等场景可通过派发 cv:open-settings 远程打开设置面板(复用同一开关)。
   useEffect(() => {
     const open = () => setSettingsOpen(true)
@@ -233,9 +235,30 @@ export function Toolbar({ tocCollapsed, onToggleToc }: ToolbarProps) {
       {minimal ? <BarButton inMenu icon={<RightOutlined />} label={t.nextChapter} onClick={goNext} disabled={!hasNext} /> : null}
       {minimal ? <BarButton inMenu icon={<FullscreenOutlined />} label={t.immersive} onClick={() => { toggleImmersive(); close() }} /> : null}
       {!full ? <BarButton inMenu icon={<ReloadOutlined />} label={t.refresh} onClick={() => { void doRefresh(); close() }} /> : null}
+      {!full ? <BarButton inMenu icon={<ImportOutlined />} label="Import" onClick={() => { close(); setTimeout(() => fileInputRef.current?.click(), 100) }} /> : null}
       {!full ? <BarButton inMenu icon={<SettingOutlined />} label={t.settings} onClick={() => { setSettingsOpen(true); close() }} /> : null}
     </>
   )
+  const { message } = App.useApp()
+  const handleImportFiles = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const list = e.target.files; if (!list || list.length === 0) return
+    const extOK = ['.md','.txt','.docx','.doc','.pdf','.epub','.html','.htm','.rtf','.odt']
+    const batch: { name: string; content: string; relativePath: string }[] = []
+    for (let i = 0; i < list.length; i++) {
+      const f = list[i]
+      if (extOK.some(x => f.name.toLowerCase().endsWith(x))) {
+        const rel = (f as any).webkitRelativePath?.replace('/' + f.name, '') ?? ''
+        batch.push({ name: f.name, content: await f.text(), relativePath: rel })
+      }
+    }
+    if (batch.length === 0) return
+    try {
+      const r = await api.importBatch({ files: batch })
+      message.success(`Imported ${r.imported} file(s)` + (r.skipped > 0 ? `, skipped ${r.skipped}` : ''))
+    } catch (e: any) { message.error(e?.body?.message ?? 'Import failed') }
+    e.target.value = ''
+  }
+
   const hasOverflow = !full
 
   return (
@@ -288,6 +311,7 @@ export function Toolbar({ tocCollapsed, onToggleToc }: ToolbarProps) {
         <RecentMenu quiet />
         <BookmarksMenu quiet />
         {full ? <BarButton icon={<ReloadOutlined />} label={t.refresh} onClick={() => void doRefresh()} /> : null}
+        {full ? <BarButton icon={<ImportOutlined />} label="Import" onClick={() => fileInputRef.current?.click()} /> : null}
 
         {!minimal ? <Stitch /> : null}
 
@@ -310,6 +334,8 @@ export function Toolbar({ tocCollapsed, onToggleToc }: ToolbarProps) {
           </Tooltip>
         ) : null}
         <MoreMenu extra={hasOverflow ? overflow : undefined} />
+        <input ref={fileInputRef} type="file" multiple accept=".md,.txt,.docx,.doc,.pdf,.epub,.html,.htm,.rtf,.odt" style={{ display: 'none' }} onChange={handleImportFiles} />
+        <input ref={folderInputRef} type="file" /* @ts-ignore */ webkitdirectory="" multiple style={{ display: 'none' }} onChange={handleImportFiles} />
         {settingsOpen ? <SettingsPanel onClose={() => setSettingsOpen(false)} /> : null}
       </Space>
     </Flex>

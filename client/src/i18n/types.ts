@@ -264,4 +264,30 @@ export interface UIStrings {
   openSettings: string;
   regexInvalid: string;
   browseUnavailable: string;
+  importFile: string;
+  importFileDesc: string;
+  importSourcePath: string;
+  importBrowse: string;
+  importDragTip: string;
+  importOk: string;
+  importSuccess: string;
+  importFailed: string;
+  importBatchDone: string;
+  importBatchDoneSkip: string;
+  importDropHint: string;
+  importPickFile: string;
+  importPickFolder: string;
+  importWaiting: string;
+  importFolderTitle: string;
+  importFolderTag: string;
+  importRemove: string;
+  importFailedImport: string;
+  importBrowserHint: string;
+  importFormatsHint: string;
+  importServerPlaceholder: string;
+  importServerPlaceholderDir: string;
+  importClear: string;
 }
+
+
+

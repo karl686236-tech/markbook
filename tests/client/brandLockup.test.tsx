@@ -1,5 +1,6 @@
 import { describe, it, expect, afterEach, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
+import { App } from 'antd'
 import { Toolbar } from '../../client/src/components/Toolbar'
 import { useStore } from '../../client/src/store'
 import { api } from '../../client/src/api'
@@ -28,7 +29,8 @@ describe('品牌锁定', () => {
 
   function renderToolbar() {
     vi.spyOn(api as unknown as Required<Backend>, 'listRecents').mockResolvedValue([])
-    return render(<Toolbar tocCollapsed={false} onToggleToc={noop} />)
+    // App.useApp() 在 Toolbar 中需要 antd <App> 上下文
+    return render(<App><Toolbar tocCollapsed={false} onToggleToc={noop} /></App>)
   }
 
   it('中文界面:「文集」为主标,MarkBook 为副标', () => {

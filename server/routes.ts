@@ -1,6 +1,6 @@
 import Fastify, { type FastifyInstance } from 'fastify'
 import fastifyWebsocket from '@fastify/websocket'
-import { stat, readdir, readFile, writeFile } from 'node:fs/promises'
+import { mkdir, stat, readdir, readFile, writeFile } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
 import { timingSafeEqual } from 'node:crypto'
 import os from 'node:os'
@@ -14,6 +14,7 @@ import { WSHub, snapshotMessage } from './ws'
 import { buildTxt, buildMarkdown, buildHtml, buildEpub } from './export'
 import { escapeRegExp, countMatches as countMatchesIn } from '../core/regex'
 import { tidyText, type TidyOptions } from '../core/tidy'
+import { convertFormat } from './convert'
 import type { AppConfig, SaveRequest } from '../shared/types'
 
 declare module 'fastify' {
@@ -89,12 +90,9 @@ export async function buildApp(opts: BuildOptions): Promise<FastifyInstance> {
   app.get<{ Params: { id: string } }>('/api/chapters/:id/raw', async (req, reply) => {
     const abs = store.absOf(req.params.id)
     if (!abs) return reply.code(404).send({ error: 'not found', message: '章节不存在' })
-    if (store.isSingleFile()) {
-      // 单文件:返回 section 正文 + 整文件 mtime(作为编辑器 baseMtime,匹配 saveChapter 的冲突检查)。
-      const [content, s] = await Promise.all([store.readContent(req.params.id), stat(abs)])
-      return { content, mtime: s.mtimeMs }
-    }
-    return readRaw(abs)
+    // 统一走 store.readContent：原生格式直接读文件，转换格式走 Python 提取。
+    const [content, s] = await Promise.all([store.readContent(req.params.id), stat(abs)])
+    return { content, mtime: s.mtimeMs }
   })
 
   app.put<{ Params: { id: string }; Body: SaveRequest }>('/api/chapters/:id', async (req, reply) => {
@@ -469,6 +467,180 @@ export async function buildApp(opts: BuildOptions): Promise<FastifyInstance> {
     // added/removed/changed/reset 增量,在重连时由这一帧补齐,避免永久陈旧。
     try { (socket as any).send(JSON.stringify(snapshotMessage(store.list()))) } catch { /* 发送失败(socket 已关)忽略 */ }
     socket.on('close', () => hub.remove(socket as any))
+  })
+
+
+  // ───────────────────────── 导入外部文件 ─────────────────────────
+
+  const EXT_MAP: Record<string, string> = {
+    '.md': 'md', '.txt': 'txt', '.markdown': 'md',
+    '.docx': 'docx', '.doc': 'doc', '.pdf': 'pdf', '.epub': 'epub',
+    '.html': 'html', '.htm': 'html', '.rtf': 'rtf', '.odt': 'odt',
+  }
+
+  /** 单个文件的导入逻辑：读写转换写入，返回 { name }。 */
+  async function importOneFile(
+    src: string,        // 源文件绝对路径
+    toDir: string,       // 目标目录（书库根 或 子目录即卷）
+    srcMtime?: number    // 可选 mtime，缺则 stat
+  ): Promise<{ name: string }> {
+    const lext = path.extname(src).toLowerCase()
+    const ext = EXT_MAP[lext]
+    if (!ext) throw new Error('不支持的文件格式: ' + lext)
+
+    const mtime = srcMtime ?? (await stat(src)).mtimeMs
+    let content: string
+    if (ext === 'md' || ext === 'txt') {
+      content = await readFile(src, 'utf8')
+    } else {
+      const converted = await convertFormat(src, ext as any, mtime)
+      if (converted === null) throw new Error('文件转换失败')
+      content = converted
+    }
+
+    const stem = path.basename(src).replace(/\.[^.]+$/, '')
+    const targetExt = ext === 'txt' ? '.txt' : '.md'
+    let safeName = stem + targetExt
+    let counter = 1
+    const existing = await readdir(toDir)
+    while (existing.includes(safeName)) {
+      safeName = stem + ' (' + counter + ')' + targetExt
+      counter++
+    }
+    const target = path.join(toDir, safeName)
+    guard.mark(target, now())
+    await writeFile(target, content, 'utf8')
+    guard.mark(target, now())
+    return { name: path.relative(cfg.root, target) }
+  }
+
+  /** 递归导入目录：子目录 → 卷，文件 → 章节。返回导入数/跳过数。 */
+  async function importDir(srcDir: string, toDir: string): Promise<{ imported: number; skipped: number }> {
+    let imported = 0, skipped = 0
+    const entries = await readdir(srcDir, { withFileTypes: true })
+    // 确保目标子目录存在
+    if (srcDir !== cfg.root) {
+      await mkdir(toDir, { recursive: true })
+    }
+    for (const e of entries) {
+      if (e.name.startsWith('.') || e.name === 'node_modules') continue
+      const src = path.join(srcDir, e.name)
+      if (e.isDirectory()) {
+        const sub = await importDir(src, path.join(toDir, e.name))
+        imported += sub.imported
+        skipped += sub.skipped
+      } else if (e.isFile() && EXT_MAP[path.extname(e.name).toLowerCase()]) {
+        try {
+          await importOneFile(src, toDir)
+          imported++
+        } catch { skipped++ }
+      }
+    }
+    return { imported, skipped }
+  }
+
+  // POST /api/import —— 单文件导入
+  app.post<{ Body: { sourcePath?: string; sourceName?: string; sourceContent?: string; toFolder?: string } }>('/api/import', async (req, reply) => {
+    const { sourcePath, sourceName, sourceContent, toFolder } = req.body ?? {}
+    const targetDir = toFolder ? path.join(cfg.root, toFolder) : cfg.root
+
+    // 模式 A：浏览器端传入文件内容
+    if (sourceContent && sourceName) {
+      const lext = path.extname(sourceName).toLowerCase()
+      const ext = EXT_MAP[lext]
+      if (!ext) return reply.code(400).send({ error: 'unsupported', message: '不支持的文件格式: ' + lext })
+      const targetExt = lext === '.txt' ? '.txt' : '.md'
+      const stem = sourceName.replace(/\.[^.]+$/, '')
+      let safeName = stem + targetExt
+      let counter = 1
+      const existing = await readdir(targetDir)
+      while (existing.includes(safeName)) {
+        safeName = stem + ' (' + counter + ')' + targetExt
+        counter++
+      }
+      const abs = path.join(targetDir, safeName)
+      guard.mark(abs, now())
+      await writeFile(abs, sourceContent, 'utf8')
+      guard.mark(abs, now())
+      await store.rebuild()
+      hub.broadcast({ type: 'reset', chapters: store.list() })
+      return { ok: true, name: path.relative(cfg.root, abs) }
+    }
+
+    // 模式 B：服务端文件路径
+    if (!sourcePath) return reply.code(400).send({ error: 'missing_source', message: '缺少文件路径或内容' })
+    const src = normalizeRoot(sourcePath)
+    if (!allowed(src)) return reply.code(403).send({ error: 'forbidden', message: '该位置不在允许的范围内' })
+    try {
+      const st = await stat(src)
+      if (!st.isFile()) throw new Error('not a file')
+      const result = await importOneFile(src, targetDir, st.mtimeMs)
+      await store.rebuild()
+      hub.broadcast({ type: 'reset', chapters: store.list() })
+      return { ok: true, name: result.name }
+    } catch (e: any) {
+      return reply.code(400).send({ error: 'import_failed', message: e.message ?? '导入失败' })
+    }
+  })
+
+  // POST /api/import-folder —— 批量导入文件夹
+  app.post<{ Body: { sourcePath: string } }>('/api/import-folder', async (req, reply) => {
+    const { sourcePath } = req.body ?? {}
+    if (!sourcePath) return reply.code(400).send({ error: 'missing_source', message: '缺少源文件夹路径' })
+    const src = normalizeRoot(sourcePath)
+    if (!allowed(src)) return reply.code(403).send({ error: 'forbidden', message: '该位置不在允许的范围内' })
+    try {
+      const st = await stat(src)
+      if (!st.isDirectory()) throw new Error('不是文件夹')
+    } catch (e: any) {
+      return reply.code(400).send({ error: 'invalid_source', message: e.message ?? '路径不存在或不是文件夹' })
+    }
+
+    const folderName = path.basename(src)
+    const targetDir = path.join(cfg.root, folderName)
+    const { imported, skipped } = await importDir(src, targetDir)
+    await store.rebuild()
+    hub.broadcast({ type: 'reset', chapters: store.list() })
+    return { ok: true, imported, skipped }
+  })
+
+  // POST /api/import-batch —— 拖拽批量文件（浏览器模式，每个文件带相对路径）
+  app.post<{ Body: { files: { name: string; content: string; relativePath?: string }[] } }>('/api/import-batch', async (req, reply) => {
+    const { files } = req.body ?? {}
+    if (!Array.isArray(files) || files.length === 0) {
+      return reply.code(400).send({ error: 'empty_batch', message: '没有文件' })
+    }
+    let imported = 0, skipped = 0
+    for (const f of files) {
+      if (!f.name || !f.content) { skipped++; continue }
+      const lext = path.extname(f.name).toLowerCase()
+      if (!EXT_MAP[lext]) { skipped++; continue }
+      try {
+        // 有 relativePath → 保留子目录结构作为卷
+        const relDir = f.relativePath ? path.dirname(f.relativePath) : ''
+        const toDir = relDir && relDir !== '.' ? path.join(cfg.root, relDir) : cfg.root
+        if (relDir && relDir !== '.') {
+          await mkdir(toDir, { recursive: true })
+        }
+        const targetExt = lext === '.txt' ? '.txt' : '.md'
+        const stem = f.name.replace(/\.[^.]+$/, '')
+        let safeName = stem + targetExt
+        let counter = 1
+        const existing = await readdir(toDir)
+        while (existing.includes(safeName)) {
+          safeName = stem + ' (' + counter + ')' + targetExt
+          counter++
+        }
+        const abs = path.join(toDir, safeName)
+        guard.mark(abs, now())
+        await writeFile(abs, f.content, 'utf8')
+        guard.mark(abs, now())
+        imported++
+      } catch { skipped++ }
+    }
+    await store.rebuild()
+    hub.broadcast({ type: 'reset', chapters: store.list() })
+    return { ok: true, imported, skipped }
   })
 
   app.addHook('onClose', async () => { await watcher.close() })

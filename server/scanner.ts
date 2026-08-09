@@ -12,7 +12,11 @@ export interface ScannedFile {
   mtime: number
 }
 
-const EXTS: Record<string, ChapterExt> = { '.md': 'md', '.txt': 'txt' }
+const EXTS: Record<string, ChapterExt> = {
+  '.md': 'md', '.txt': 'txt',
+  '.docx': 'docx', '.doc': 'doc', '.pdf': 'pdf', '.epub': 'epub',
+  '.html': 'html', '.htm': 'htm', '.rtf': 'rtf', '.odt': 'odt',
+}
 
 export async function scan(root: string, ignore: string[]): Promise<ScannedFile[]> {
   const isIgnored = picomatch(ignore, { dot: true })

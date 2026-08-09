@@ -5,6 +5,7 @@ import zhTW from 'antd/locale/zh_TW'
 import enUS from 'antd/locale/en_US'
 import { EditOutlined, FullscreenExitOutlined, StarFilled, StarOutlined } from '@ant-design/icons'
 import { useStore } from './store'
+import { WRITABLE_EXTS } from '../../shared/types'
 import { api } from './api'
 import { useChapterNav } from './useChapterNav'
 import { LOCALE_TAG, type Lang } from './i18n'
@@ -276,7 +277,10 @@ export default function App() {
             onClick={() => toggleBookmark(activeId)}
           />
         ) : null}
-        {!immersive && !editingId && activeId && api.canEdit ? (
+        {!immersive && !editingId && activeId && api.canEdit && (() => {
+          const ac = chapters.find(c => c.id === activeId)
+          return !ac || WRITABLE_EXTS.has(ac.ext)
+        })() ? (
           <FloatButton
             icon={<EditOutlined />}
             type="primary"
